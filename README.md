@@ -1,2 +1,2 @@
 # ceshi
-VNC测试
+SVN测试
