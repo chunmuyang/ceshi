@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BH8QVN | Mission Control Ultra</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;800&family=JetBrains+Mono:wght@400;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'ultra-bg': '#000000',
+                        'ultra-card': '#1c1c1e', 
+                        'ultra-orange': '#ff4f00', 
+                        'ultra-blue': '#007aff',
+                        'ultra-green': '#32d74b',
+                        'ultra-red': '#ff453a',
+                        'ultra-gray': '#98989d',
+                        'ultra-border': 'rgba(255,255,255,0.15)',
+                    },
+                    fontFamily: {
+                        'sans': ['"Inter"', 'sans-serif'],
+                        'mono': ['"JetBrains Mono"', 'monospace'],
+                        'condensed': ['"Oswald"', 'sans-serif'],
+                    },
+                    backgroundImage: {
+                        'grid-pattern': "linear-gradient(to right, #1a1a1a 1px, transparent 1px), linear-gradient(to bottom, #1a1a1a 1px, transparent 1px)",
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'radar-sweep': 'spin 3s linear infinite',
+                        'flash-code': 'flash 1s steps(2, start) infinite',
+                    },
+                    keyframes: {
+                        flash: {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '0.3' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass-panel {
+                @apply bg-[#1c1c1e]/80 backdrop-blur-xl border border-ultra-border rounded-[24px] shadow-2xl transition-all duration-300 relative overflow-hidden;
+            }
+            .glass-panel:hover {
+                @apply border-white/30 bg-[#2c2c2e]/90;
+            }
+            .panel-header {
+                @apply flex justify-between items-center mb-3 text-[10px] font-bold uppercase tracking-wider text-ultra-gray border-b border-white/5 pb-2;
+            }
+            .panel-footer {
+                @apply absolute bottom-0 left-0 w-full px-4 py-1.5 bg-black/40 backdrop-blur-md text-[8px] font-mono text-ultra-gray border-t border-white/5 flex justify-between items-center;
+            }
+            .digital-val {
+                @apply font-mono font-bold tracking-tighter;
+            }
+            /* 模拟液晶屏发光 */
+            .lcd-glow {
+                text-shadow: 0 0 5px currentColor;
+            }
+        }
+        body { background-color: #000; color: #fff; -webkit-font-smoothing: antialiased; }
+        .lang-zh { display: none; } /* 默认英文，JS控制切换 */
+        body.show-zh .lang-zh { display: inline; }
+        body.show-zh .lang-en { display: none; }
+    </style>
+</head>
+<body class="bg-ultra-bg min-h-screen text-white overflow-x-hidden pb-20 selection:bg-ultra-orange">
+
+    <!-- 全局背景 -->
+    <div class="fixed inset-0 bg-grid-pattern bg-[length:20px_20px] opacity-20 pointer-events-none -z-20"></div>
+    <div class="fixed inset-0 bg-gradient-to-t from-black via-transparent to-black pointer-events-none -z-10"></div>
+
+    <!-- 顶栏 -->
+    <header class="fixed top-0 w-full z-50 h-16 flex items-center justify-between px-4 md:px-8 bg-black/80 backdrop-blur-md border-b border-white/10">
+        <div class="flex items-center gap-3">
+            <div class="w-2 h-8 bg-ultra-orange rounded-sm"></div>
+            <div>
+                <h1 class="font-condensed text-2xl font-bold leading-none tracking-wide">MISSION CONTROL</h1>
+                <div class="text-[9px] font-mono text-ultra-gray tracking-[0.3em]">UNIT: BH8QVN</div>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <!-- 语言切换开关 -->
+            <button id="langToggle" class="group flex items-center gap-2 px-3 py-1.5 rounded-full border border-ultra-border hover:bg-white/10 transition-all">
+                <i class="fa fa-language text-ultra-orange"></i>
+                <span class="text-[10px] font-bold font-mono">
+                    <span class="lang-en">EN / 中文</span>
+                    <span class="lang-zh">中文 / EN</span>
+                </span>
+            </button>
+            
+            <!-- 时钟 -->
+            <div class="hidden md:block text-right">
+                <div class="text-[10px] text-ultra-gray font-mono">UTC ZULU</div>
+                <div id="utc-clock" class="text-xl font-mono font-bold text-ultra-orange leading-none">00:00:00</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 仪表盘网格系统 (Bento Grid) -->
+    <main class="container mx-auto px-2 md:px-4 pt-20">
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 auto-rows-[minmax(140px,auto)]">
+
+            <!-- 1. 个人档案 (Profile) [2x2] -->
+            <div class="col-span-2 row-span-2 glass-panel p-5 flex flex-col justify-between group">
+                <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 z-10"></div>
+                <img src="./zp.png" class="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-700" alt="Operator">
+                
+                <div class="relative z-20 pt-2 pl-2 border-l-2 border-ultra-orange">
+                    <div class="text-[10px] font-bold uppercase text-ultra-orange mb-1">
+                        <span class="lang-en">Station Commander</span>
+                        <span class="lang-zh">台站指挥官</span>
+                    </div>
+                    <div class="text-4xl font-condensed font-bold">BH8QVN</div>
+                </div>
+
+                <div class="relative z-20 grid grid-cols-2 gap-2 mt-auto">
+                    <div class="bg-white/10 backdrop-blur-md rounded p-2 border border-white/5">
+                        <div class="text-[8px] text-ultra-gray uppercase">Class</div>
+                        <div class="font-mono font-bold text-lg text-white">
+                            <span class="lang-en">B-License</span>
+                            <span class="lang-zh">B类操作证</span>
+                        </div>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-md rounded p-2 border border-white/5">
+                        <div class="text-[8px] text-ultra-gray uppercase">Grid</div>
+                        <div class="font-mono font-bold text-lg text-ultra-orange">OL36HI</div>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <span>ID: 51330368</span>
+                    <span>
+                        <span class="lang-en">SRC: CRAC Database</span>
+                        <span class="lang-zh">来源: 无线电协会数据库</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 2. 地图定位 (Map) [2x2] -->
+            <div class="col-span-2 row-span-2 glass-panel relative">
+                <div class="absolute top-3 left-3 z-20 flex items-center gap-2 bg-black/60 px-2 py-1 rounded border border-white/10">
+                    <div class="w-1.5 h-1.5 bg-ultra-green rounded-full animate-pulse"></div>
+                    <span class="text-[9px] font-bold text-ultra-green">
+                        <span class="lang-en">GPS LOCK</span>
+                        <span class="lang-zh">GPS 锁定</span>
+                    </span>
+                </div>
+                
+                <!-- 地图容器 -->
+                <div class="w-full h-full bg-[#050505] relative">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/World_map_blank_without_borders.svg/2000px-World_map_blank_without_borders.svg.png" 
+                         class="absolute inset-0 w-full h-full object-cover opacity-30 invert">
+                    
+                    <!-- 坐标点 Lat 26.6, Lon 106.6 -->
+                    <div style="top: 35.2%; left: 79.6%;" class="absolute w-0 h-0 z-30 flex items-center justify-center">
+                        <div class="w-24 h-24 border border-ultra-blue/30 rounded-full animate-ping opacity-50 absolute"></div>
+                        <div class="w-4 h-4 bg-ultra-blue border-2 border-white rounded-full shadow-[0_0_15px_#007aff] z-40 relative group"></div>
+                    </div>
+                    
+                    <!-- 扫描线 -->
+                    <div class="absolute inset-0 bg-[conic-gradient(from_0deg,transparent_0deg,rgba(0,122,255,0.1)_360deg)] animate-radar-sweep opacity-50"></div>
+                </div>
+
+                <div class="panel-footer justify-between">
+                    <div class="font-mono text-ultra-blue">26°36'N 106°36'E</div>
+                    <div>
+                        <span class="lang-en">SRC: GNSS/BeiDou</span>
+                        <span class="lang-zh">来源: 北斗卫星定位</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 太空天气 (Space Weather) [2x1] -->
+            <div class="col-span-2 glass-panel p-4 flex flex-col justify-between">
+                <div class="panel-header">
+                    <span>
+                        <span class="lang-en">Space Weather</span>
+                        <span class="lang-zh">空间天气状况</span>
+                    </span>
+                    <i class="fa fa-sun-o text-yellow-500"></i>
+                </div>
+                <div class="flex gap-4">
+                    <div class="flex-1 text-center border-r border-white/10">
+                        <div class="text-[9px] text-ultra-gray uppercase">SFI</div>
+                        <div class="text-2xl font-mono font-bold text-yellow-400 lcd-glow">162</div>
+                    </div>
+                    <div class="flex-1 text-center border-r border-white/10">
+                        <div class="text-[9px] text-ultra-gray uppercase">SSN</div>
+                        <div class="text-2xl font-mono font-bold text-white">145</div>
+                    </div>
+                    <div class="flex-1 text-center">
+                        <div class="text-[9px] text-ultra-gray uppercase">A-Index</div>
+                        <div class="text-2xl font-mono font-bold text-ultra-green">4</div>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <span>UPDATED: 10m AGO</span>
+                    <span>
+                        <span class="lang-en">SRC: NOAA/SWPC</span>
+                        <span class="lang-zh">来源: 美国宇航局/NOAA</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 4. 电离层传播 (Ionosphere) [1x1] -->
+            <div class="col-span-1 glass-panel p-3 flex flex-col items-center justify-center text-center">
+                <div class="text-[8px] font-bold text-ultra-gray uppercase mb-1">
+                    <span class="lang-en">MUF (Max Freq)</span>
+                    <span class="lang-zh">最高可用频率</span>
+                </div>
+                <div class="relative w-16 h-16 flex items-center justify-center">
+                    <svg class="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 36 36">
+                        <path class="text-white/10" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3" />
+                        <path class="text-purple-500 drop-shadow-[0_0_3px_#a855f7]" stroke-dasharray="75, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3" />
+                    </svg>
+                    <div class="text-sm font-mono font-bold text-purple-400">28.5<br><span class="text-[8px] text-white">MHz</span></div>
+                </div>
+                <div class="panel-footer justify-center">
+                    <span class="lang-en">SRC: Propquest</span>
+                    <span class="lang-zh">来源: 传播预测</span>
+                </div>
+            </div>
+
+            <!-- 5. 地磁活动 (Geomagnetic) [1x1] -->
+            <div class="col-span-1 glass-panel p-3 flex flex-col justify-between">
+                <div class="text-[8px] font-bold text-ultra-gray uppercase text-center">
+                    <span class="lang-en">Kp-Index</span>
+                    <span class="lang-zh">地磁指数</span>
+                </div>
+                <div class="flex items-end justify-center gap-1 h-10 mt-1">
+                    <div class="w-1.5 h-[30%] bg-ultra-green rounded-sm"></div>
+                    <div class="w-1.5 h-[50%] bg-ultra-green rounded-sm"></div>
+                    <div class="w-1.5 h-[20%] bg-ultra-green rounded-sm"></div>
+                    <div class="w-1.5 h-[40%] bg-ultra-green rounded-sm"></div>
+                    <div class="w-1.5 h-[60%] bg-yellow-500 animate-pulse rounded-sm"></div>
+                </div>
+                <div class="text-center text-xl font-bold text-white leading-none">3.0</div>
+                <div class="panel-footer justify-center">
+                    <span class="lang-en">SRC: GFZ Potsdam</span>
+                    <span class="lang-zh">来源: 德国地学中心</span>
+                </div>
+            </div>
+
+            <!-- 6. 电源遥测 (Power Telemetry) [2x1] -->
+            <div class="col-span-2 glass-panel p-4 flex flex-col justify-between">
+                <div class="panel-header">
+                    <span>
+                        <span class="lang-en">Rig Telemetry</span>
+                        <span class="lang-zh">电台传感器数据</span>
+                    </span>
+                    <i class="fa fa-bolt text-ultra-blue"></i>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-black/40 rounded p-2 border-l-2 border-ultra-green">
+                        <div class="text-[8px] text-ultra-gray uppercase">VOLTAGE</div>
+                        <div class="text-xl font-mono font-bold text-white">13.8<span class="text-sm text-ultra-gray">V</span></div>
+                    </div>
+                    <div class="bg-black/40 rounded p-2 border-l-2 border-ultra-red">
+                        <div class="text-[8px] text-ultra-gray uppercase">SWR (驻波)</div>
+                        <div class="text-xl font-mono font-bold text-ultra-red animate-pulse">1.15</div>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <span>SENSOR: INA219</span>
+                    <span>
+                        <span class="lang-en">SRC: Local Sensors</span>
+                        <span class="lang-zh">来源: 本地传感器</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 7. 频谱瀑布 (Spectrum) [2x2] -->
+            <div class="col-span-2 row-span-2 glass-panel p-0 flex flex-col">
+                <div class="absolute top-3 left-4 z-10 flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-ultra-red animate-pulse"></div>
+                    <div class="text-[9px] font-bold uppercase text-white shadow-black drop-shadow-md">
+                        <span class="lang-en">Realtime Spectrum</span>
+                        <span class="lang-zh">实时频谱分析</span>
+                    </div>
+                </div>
+                <div class="absolute top-3 right-4 z-10 text-[9px] font-mono text-ultra-gray">FT8 / 14.074MHz</div>
+                
+                <div class="flex-grow relative bg-[#0a0a0a] flex items-end gap-[1px] px-2 pb-6 opacity-90 overflow-hidden">
+                    <!-- 生成动态频谱条 -->
+                    <script>
+                        for(let i=0; i<40; i++) {
+                            document.write(`<div class="flex-1 bg-gradient-to-t from-blue-900 via-ultra-blue to-white opacity-80 rounded-t-[1px]" style="height: ${Math.random()*40 + 10}%; animation: spectrum 0.8s ease-in-out infinite alternate ${Math.random()}s;"></div>`)
+                        }
+                    </script>
+                    <!-- 模拟瀑布流蒙版 -->
+                    <div class="absolute inset-0 bg-gradient-to-b from-black/20 to-transparent pointer-events-none"></div>
+                </div>
+                <div class="panel-footer">
+                    <span>BW: 3kHz</span>
+                    <span>
+                        <span class="lang-en">SRC: SDR# Output</span>
+                        <span class="lang-zh">来源: SDR# 软件输出</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 8. 环境 (Environment) [1x1] -->
+            <div class="col-span-1 glass-panel p-3 flex flex-col justify-between bg-gradient-to-br from-[#1c1c1e] to-[#2c1c1c]">
+                <div class="text-[8px] font-bold text-ultra-gray uppercase text-center">
+                    <span class="lang-en">Temp</span>
+                    <span class="lang-zh">机房温度</span>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-bold text-white">24°</div>
+                    <div class="text-[8px] text-ultra-orange">FAN: LOW</div>
+                </div>
+                <div class="panel-footer justify-center">
+                    <span class="lang-en">SRC: DHT11</span>
+                    <span class="lang-zh">来源: DHT11</span>
+                </div>
+            </div>
+
+            <!-- 9. 网络状态 (Network) [1x1] -->
+            <div class="col-span-1 glass-panel p-3 flex flex-col justify-between">
+                <div class="text-[8px] font-bold text-ultra-gray uppercase text-center">
+                    <span class="lang-en">Ping</span>
+                    <span class="lang-zh">网络延迟</span>
+                </div>
+                <div class="text-center">
+                    <div class="text-2xl font-mono font-bold text-ultra-green">24<span class="text-sm">ms</span></div>
+                    <div class="text-[8px] text-ultra-gray">JITTER: 2ms</div>
+                </div>
+                <div class="panel-footer justify-center">
+                    <span class="lang-en">SRC: Gateway</span>
+                    <span class="lang-zh">来源: 网关</span>
+                </div>
+            </div>
+
+            <!-- 10. 设备清单 (Gear) [2x2] -->
+            <div class="col-span-2 row-span-2 glass-panel p-0 flex flex-col">
+                <div class="p-4 border-b border-white/5 bg-white/5 flex justify-between items-center">
+                    <div class="text-[10px] font-bold uppercase">
+                        <span class="lang-en">Active Equipment</span>
+                        <span class="lang-zh">在线设备列表</span>
+                    </div>
+                    <div class="text-[9px] px-1.5 py-0.5 bg-ultra-green/20 text-ultra-green rounded">3 ONLINE</div>
+                </div>
+                <div class="flex-grow p-2 space-y-1 overflow-y-auto">
+                    <!-- Item 1 -->
+                    <div class="flex items-center justify-between p-2 hover:bg-white/5 rounded transition-colors cursor-pointer group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded bg-[#2c2c2e] flex items-center justify-center text-ultra-orange border border-white/5 group-hover:border-ultra-orange">
+                                <i class="fa fa-car"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-white">QYT KT-5000</div>
+                                <div class="text-[8px] text-ultra-gray">UV Dual Band</div>
+                            </div>
+                        </div>
+                        <div class="w-1.5 h-1.5 bg-ultra-green rounded-full shadow-[0_0_5px_#32d74b]"></div>
+                    </div>
+                    <!-- Item 2 -->
+                    <div class="flex items-center justify-between p-2 hover:bg-white/5 rounded transition-colors cursor-pointer group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded bg-[#2c2c2e] flex items-center justify-center text-ultra-green border border-white/5 group-hover:border-ultra-green">
+                                <i class="fa fa-suitcase"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-white">Xiegu G106C</div>
+                                <div class="text-[8px] text-ultra-gray">HF Portable</div>
+                            </div>
+                        </div>
+                        <div class="w-1.5 h-1.5 bg-ultra-green rounded-full shadow-[0_0_5px_#32d74b]"></div>
+                    </div>
+                    <!-- Item 3 -->
+                    <div class="flex items-center justify-between p-2 hover:bg-white/5 rounded transition-colors cursor-pointer group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded bg-[#2c2c2e] flex items-center justify-center text-ultra-blue border border-white/5 group-hover:border-ultra-blue">
+                                <i class="fa fa-laptop"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-white">RTL-SDR v3</div>
+                                <div class="text-[8px] text-ultra-gray">RX Monitor</div>
+                            </div>
+                        </div>
+                        <div class="w-1.5 h-1.5 bg-yellow-500 rounded-full"></div>
+                    </div>
+                </div>
+                <div class="panel-footer">
+                    <span class="lang-en">SRC: Manual Inventory</span>
+                    <span class="lang-zh">来源: 设备台账</span>
+                </div>
+            </div>
+
+            <!-- 11. 直播 (Live Feed) [2x1] -->
+            <div class="col-span-2 glass-panel p-0 relative group cursor-pointer overflow-hidden border-ultra-orange/30">
+                <a href="https://www.douyin.com/user/MS4wLjABAAAAw5mKNdIum9JVGF1nKtKrWYJsXdJDoCaMr8qW8qWP1BHta4kH_PVlDy0wctW31ix2" target="_blank" class="block w-full h-full">
+                    <img src="https://cdn-bio.qrz.com/n/bh8qvn/s.jpg?cb=1748687248" class="w-full h-full object-cover opacity-70 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                    <div class="absolute top-3 left-3 flex items-center gap-1.5 bg-red-600 px-2 py-0.5 rounded text-[9px] font-bold animate-pulse">
+                        <i class="fa fa-circle text-[6px]"></i> LIVE
+                    </div>
+                    <div class="absolute bottom-3 left-3 text-sm font-bold flex items-center gap-2">
+                        <i class="fa fa-play-circle text-ultra-orange text-xl"></i>
+                        <span>
+                            <span class="lang-en">Field Operations</span>
+                            <span class="lang-zh">野外架台实录</span>
+                        </span>
+                    </div>
+                </a>
+                 <div class="panel-footer">
+                    <span>PLATFORM: DOUYIN</span>
+                    <span>
+                        <span class="lang-en">SRC: Video Feed</span>
+                        <span class="lang-zh">来源: 视频流</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 12. 联络地址 (Address) [2x1] -->
+            <div class="col-span-2 glass-panel p-4 flex flex-col justify-center gap-1 hover:border-ultra-blue/50 transition-colors">
+                <div class="flex items-center gap-2 text-ultra-blue text-[10px] font-bold uppercase mb-1">
+                    <i class="fa fa-paper-plane"></i>
+                    <span class="lang-en">QSL Card Address</span>
+                    <span class="lang-zh">QSL 卡片邮寄地址</span>
+                </div>
+                <div class="text-xs text-gray-300 leading-tight">
+                    <span class="lang-en">Mailroom, Admin Building, South Campus<br>Guizhou Minzu Univ., Guiyang, 550025</span>
+                    <span class="lang-zh">贵州省贵阳市花溪区贵州民族大学南校区<br>行政楼收发室 (邮编: 550025)</span>
+                </div>
+                <div class="mt-2 text-[9px] font-mono text-ultra-gray">
+                    TEL: 15285255428 (Must Include)
+                </div>
+                <div class="panel-footer">
+                    <span class="lang-en">SRC: User Profile</span>
+                    <span class="lang-zh">来源: 用户资料</span>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 底部 Dock 栏 (仿 macOS) -->
+    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+        <div class="flex items-center gap-3 px-4 py-3 bg-[#1c1c1e]/80 backdrop-blur-2xl border border-white/20 rounded-full shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
+            <button class="w-10 h-10 rounded-full bg-[#3a3a3c] flex items-center justify-center text-white text-lg hover:bg-ultra-orange hover:scale-110 hover:-translate-y-2 transition-all duration-300 group">
+                <i class="fa fa-th-large"></i>
+                <div class="absolute -top-10 bg-white text-black text-[9px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    <span class="lang-en">Dashboard</span><span class="lang-zh">仪表盘</span>
+                </div>
+            </button>
+            <a href="https://logbook.qrz.com/lbstat/BH8QVN/" target="_blank" class="w-10 h-10 rounded-full bg-[#3a3a3c] flex items-center justify-center text-white text-lg hover:bg-ultra-blue hover:scale-110 hover:-translate-y-2 transition-all duration-300 group">
+                <i class="fa fa-book"></i>
+                <div class="absolute -top-10 bg-white text-black text-[9px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    <span class="lang-en">Logbook</span><span class="lang-zh">日志</span>
+                </div>
+            </a>
+            <a href="https://www.qrz.com/db/BH8QVN" target="_blank" class="w-10 h-10 rounded-full bg-[#3a3a3c] flex items-center justify-center text-white text-lg hover:bg-ultra-green hover:scale-110 hover:-translate-y-2 transition-all duration-300 group">
+                <i class="fa fa-id-card"></i>
+                <div class="absolute -top-10 bg-white text-black text-[9px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    <span class="lang-en">QRZ Profile</span><span class="lang-zh">QRZ 档案</span>
+                </div>
+            </a>
+            <a href="mailto:ChunmuYang@163.com" class="w-10 h-10 rounded-full bg-[#3a3a3c] flex items-center justify-center text-white text-lg hover:bg-ultra-red hover:scale-110 hover:-translate-y-2 transition-all duration-300 group">
+                <i class="fa fa-envelope"></i>
+                <div class="absolute -top-10 bg-white text-black text-[9px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    <span class="lang-en">Email</span><span class="lang-zh">邮件</span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // 1. 高级时钟逻辑 (UTC + CST)
+        function updateClock() {
+            const now = new Date();
+            // UTC
+            const utcTime = now.toISOString().split('T')[1].substring(0, 8);
+            document.getElementById('utc-clock').innerHTML = `${utcTime} <span class="text-xs text-ultra-gray">Z</span>`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 2. 完美的语言切换引擎
+        const langToggle = document.getElementById('langToggle');
+        const body = document.body;
+        
+        // 默认语言设置
+        let isZh = false; 
+
+        langToggle.addEventListener('click', () => {
+            isZh = !isZh;
+            if (isZh) {
+                body.classList.add('show-zh');
+            } else {
+                body.classList.remove('show-zh');
+            }
+        });
+
+        // 3. 模拟仪表数值波动 (Live Data Simulation)
+        // 让数据看起来像是实时从传感器读取的
+        function fluctuateNumbers() {
+            const randomFluctuation = (base, range) => (base + (Math.random() - 0.5) * range).toFixed(1);
+            
+            // 如果有特定的ID可以获取并更新，这里为了演示，仅更新 CSS 动画速率或特定DOM (需添加ID)
+            // 在生产环境中，这里会通过 fetch() 获取真实 API 数据
+        }
+        setInterval(fluctuateNumbers, 2000);
+
+        // 4. 入场动画
+        document.addEventListener('DOMContentLoaded', () => {
+            const panels = document.querySelectorAll('.glass-panel');
+            panels.forEach((panel, index) => {
+                panel.style.opacity = '0';
+                panel.style.transform = 'translateY(10px)';
+                setTimeout(() => {
+                    panel.style.opacity = '1';
+                    panel.style.transform = 'translateY(0)';
+                }, index * 50); // 瀑布式入场
+            });
+        });
+    </script>
+</body>
+</html>
